@@ -1,0 +1,216 @@
+@if (loading()) {
+  <div class="empty"><span class="spinner"></span></div>
+} @else if (trip(); as t) {
+  <div class="ws" [class.collapsed]="!panelOpen()" [attr.data-sheet]="sheet()">
+    <aside class="side" aria-label="Trip plan">
+      <button class="grab" (click)="cycleSheet()" [attr.aria-label]="sheet() === 'full' ? 'Shrink the panel' : 'Expand the panel'"><span></span></button>
+      <div class="side-head">
+        <div class="row head-row">
+          <a routerLink="/trips" class="btn btn-sm btn-ghost btn-icon back" aria-label="Back to trips"><app-icon name="back" /></a>
+          <div class="grow title">
+            <h2>{{ t.title }}</h2>
+            <div class="muted small sub">{{ t.destination }} · {{ t.startDate ? dateLabel(t.startDate) + ' – ' + dateLabel(t.endDate) : plural(t.durationDays, 'day') }}
+              · {{ plural(t.groupSize, 'traveller') }}</div>
+          </div>
+        </div>
+        <div class="tools">
+          <button class="tool" (click)="showSettings.set(true)" title="Trip settings"><app-icon name="settings" /><span>Settings</span></button>
+          <button class="tool" (click)="optimiseAll()" [disabled]="busy() || !t.days.length" title="Reorder stops to cut travel time"><app-icon name="route" /><span>Optimise</span></button>
+          <button class="tool" (click)="createShare()" title="Share a read-only link"><app-icon name="share" /><span>Share</span></button>
+          <button class="tool" (click)="exportPdf()" [disabled]="!t.days.length" title="Download a PDF"><app-icon name="download" /><span>PDF</span></button>
+        </div>
+        <div class="budget-strip" [class.over]="t.budget.overBudget">
+          <div class="nums">
+            <span><b>{{ money(t.budget.planned, t.currency) }}</b> <span class="muted">&nbsp;of {{ money(t.budget.totalBudget, t.currency) }}</span></span>
+            <b class="left">{{ t.budget.overBudget ? 'Over by ' + money(-t.budget.remaining, t.currency) : money(t.budget.remaining, t.currency) + ' left' }}</b>
+          </div>
+          <div class="meter"><span [style.width.%]="Math.min(100, t.budget.planned / t.budget.totalBudget * 100)"></span></div>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist">
+        @for (x of tabs; track x.key) {
+          <button role="tab" [class.on]="tab() === x.key" [attr.aria-selected]="tab() === x.key" (click)="setTab(x.key)"><app-icon [name]="x.icon" /><span>{{ x.label }}</span></button>
+        }
+      </nav>
+
+      <div class="side-body" #sideBody>
+        @switch (tab()) {
+          @case ('itinerary') {
+            @if (!t.days.length) {
+              <div class="empty">
+                <h3>No itinerary yet</h3>
+                <p>Build a day-by-day plan from real places near {{ t.destination }}.</p>
+                <button class="btn btn-primary" [disabled]="busy()" (click)="generate()"><app-icon name="sparkle" /> Build my itinerary</button>
+              </div>
+            } @else {
+              <app-itinerary-panel [trip]="t" [busy]="busy()" [selectedDay]="selectedDay()" [selectedPlaceId]="selectedPlace()?.id ?? null"
+                (selectDay)="selectedDay.set($event)" (focus)="focusPlace($event)" (remove)="removeStop($event)"
+                (reorder)="reorder($event)" (move)="move($event)" (dayAction)="dayAction($event)" />
+              <button class="btn btn-sm btn-ghost rebuild" [disabled]="busy()" (click)="generate()"><app-icon name="sparkle" /> Rebuild the whole itinerary</button>
+            }
+          }
+          @case ('budget') {
+            <app-budget-panel [trip]="t" [busy]="busy()" (cheapen)="cheapen()" (fit)="fitBudget()" (setBudget)="setBudget($event)" />
+          }
+          @case ('weather') {
+            <app-weather-panel [weather]="weather()" [busy]="busy()" (rainPlan)="dayAction({ action: 'rain', day: t.days[$event - 1] })" />
+          }
+          @case ('assistant') {
+            <app-chat-panel [tripId]="tripId()" [busy]="busy()" (action)="onAssistantAction($event)" />
+            @if (meta() && !meta()!.aiAvailable) {
+              <p class="muted small">No AI key is set on the server, so the built-in assistant is answering. Add a free Gemini key for smarter answers.</p>
+            }
+          }
+          @case ('explore') {
+            <form class="explore" (ngSubmit)="searchNearby()">
+              <div class="grid-2">
+                <label class="field">Category
+                  <select name="cat" [(ngModel)]="exCategory">
+                    <option value="">Any</option>
+                    @for (c of categories; track c) { <option [value]="c">{{ catMeta(c).icon }} {{ catMeta(c).label }}</option> }
+                  </select>
+                </label>
+                <label class="field">Within (km) <input name="r" type="number" min="0.5" max="30" step="0.5" [(ngModel)]="exRadius" /></label>
+                <label class="field">Name contains <input name="q" [(ngModel)]="exQuery" placeholder="optional" /></label>
+                <label class="field">Max price pp <input name="mp" type="number" min="0" [(ngModel)]="exMaxPrice" placeholder="any" /></label>
+              </div>
+              <div class="row near">
+                <label><input type="radio" name="near" value="map" [(ngModel)]="exNear" /> Near the map centre</label>
+                <label><input type="radio" name="near" value="selected" [(ngModel)]="exNear" [disabled]="!selectedPlace()" /> Near {{ selectedPlace()?.name ?? 'the selected place' }}</label>
+              </div>
+              <div class="row">
+                <button class="btn btn-primary" [disabled]="exLoading()">@if (exLoading()) { <span class="spinner"></span> } Search</button>
+                @if (explore().length) { <button type="button" class="btn" (click)="clearExplore()">Clear results</button> }
+              </div>
+            </form>
+            @if (exNote(); as n) { <p class="soft-note">{{ n }}</p> }
+            <ul class="results">
+              @for (p of explore(); track p.id) {
+                <li>
+                  <button (click)="focusPlace(p)">
+                    <span class="dot" [style.background]="catMeta(p.category).color">{{ catMeta(p.category).icon }}</span>
+                    <span class="grow"><b>{{ p.name }}</b><br /><small class="muted">{{ catMeta(p.category).label }} · {{ p.distanceKm }} km</small></span>
+                    @if (p.estimatedCost; as c) {
+                      <span class="price">{{ c.amount ? money(c.amount, t.currency) : 'Free' }}<br /><em [class]="'badge ' + badge(c.source).cls">{{ badge(c.source).text }}</em></span>
+                    }
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+    </aside>
+
+    <section class="map-area">
+      <app-trip-map [trip]="t" [selectedDay]="selectedDay()" [filters]="filters()" [explore]="explore()"
+        [selectedPlaceId]="selectedPlace()?.id ?? null" (select)="onSelect($event)" [nearby]="nearby()" (moved)="onMapMoved($event)" />
+
+      <button class="panel-toggle" (click)="togglePanel()" [attr.aria-label]="panelOpen() ? 'Hide panel' : 'Show panel'">
+        <app-icon [name]="panelOpen() ? 'back' : 'arrow'" />
+      </button>
+
+      <div class="map-tools">
+        <div class="day-chips" role="group" aria-label="Show days on the map">
+          <button class="chip" [class.on]="selectedDay() === null" (click)="selectedDay.set(null)">All days</button>
+          @for (d of t.days; track d.id) {
+            <button class="chip daychip" [class.on]="selectedDay() === d.dayNumber" [style.--c]="dayColor(d.dayNumber)" (click)="selectedDay.set(d.dayNumber)">
+              <span class="swatch"></span>Day {{ d.dayNumber }}
+            </button>
+          }
+        </div>
+        <button class="chip live-btn" [class.on]="livePlaces()" (click)="toggleLive()" [attr.aria-pressed]="livePlaces()"
+          title="Show real places around the map as you move it">
+          <span class="live-dot"></span> Live places
+        </button>
+        <div class="filter-wrap">
+          <button class="chip filter-btn" [class.active]="activeFilters() > 0" (click)="filtersOpen.set(!filtersOpen())" [attr.aria-expanded]="filtersOpen()">
+            <app-icon name="filter" /> Filters @if (activeFilters()) { <span class="count">{{ activeFilters() }}</span> }
+          </button>
+          @if (filtersOpen()) {
+            <div class="filters">
+              <div class="f-head"><b>Show on the map</b>
+                @if (activeFilters()) { <button class="link" (click)="clearFilters()">Clear</button> }
+              </div>
+              <div class="chips">
+                @for (c of categories; track c) {
+                  <button class="chip cat" [class.on]="filterCats().has(c)" (click)="toggleCat(c)">{{ catMeta(c).icon }} {{ catMeta(c).label }}</button>
+                }
+              </div>
+              <div class="f-row">
+                <label class="price-filter">Max price per person
+                  <input type="number" min="0" [ngModel]="maxPrice()" (ngModelChange)="maxPrice.set($event === '' || $event === null ? null : $event)" placeholder="Any" />
+                </label>
+                <label class="free"><input type="checkbox" [ngModel]="freeOnly()" (ngModelChange)="freeOnly.set($event)" /> Free only</label>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      @if (livePlaces() && liveNote(); as n) {
+        <div class="live-note" role="status"><span class="live-dot"></span>{{ n }}</div>
+      }
+
+      @if (hasEstimatedRoutes()) {
+        <div class="legend" [class.raised]="!!selection()">
+          <span class="dash"></span> Dotted lines are straight-line estimates. The road-route service didn't answer, so times are approximate.
+        </div>
+      }
+
+      @if (selection(); as sel) {
+        <div class="card-slot">
+          @if (sel.dayNumber) { <div class="day-tag" [style.background]="dayColor(sel.dayNumber)">Day {{ sel.dayNumber }}</div> }
+          <app-place-card [place]="sel.place" [stop]="sel.stop" [trip]="t" [busy]="busy()" [saved]="savedIds().has(sel.place.id)"
+            (close)="selection.set(null)" (remove)="removeStop($event)" (alternatives)="openAlternatives($event)"
+            (add)="addToDay($event)" (stay)="stayHere($event)" (toggleSave)="toggleSave($event)" (setPrice)="setPrice($event)"
+            (clearPrice)="clearPrice($event)" (setVisit)="setVisit($event)" (setNotes)="setNotes($event)" />
+        </div>
+      }
+
+      @if (busy()) {
+        <div class="busy"><span class="spinner"></span> {{ busyText() }}</div>
+      }
+    </section>
+  </div>
+
+  @if (showSettings()) {
+    <app-trip-settings [trip]="t" [currencies]="meta()?.currencies ?? ['ZAR','USD','EUR','GBP']" (close)="showSettings.set(false)" (saved)="saveSettings($event)" />
+  }
+
+  @if (showShare()) {
+    <div class="backdrop" (click)="showShare.set(false)"></div>
+    <div class="dialog" role="dialog" aria-label="Share trip">
+      <span class="eyebrow">Share</span><h2>Share this trip</h2>
+      <p class="muted">Anyone with the link can view the itinerary and map. They can't edit it, and your email stays private.</p>
+      @if (share(); as s) {
+        <div class="row"><input readonly [value]="s.url" (focus)="$any($event.target).select()" /><button class="btn btn-primary" (click)="copyShare()">Copy</button></div>
+        <div class="row end"><button class="btn btn-danger" (click)="stopSharing()">Stop sharing</button><button class="btn" (click)="showShare.set(false)">Done</button></div>
+      } @else { <span class="spinner"></span> }
+    </div>
+  }
+
+  @if (alternatives(); as alt) {
+    <div class="backdrop" (click)="alternatives.set(null)"></div>
+    <div class="dialog" role="dialog" aria-label="Alternatives">
+      <h2>Options near {{ alt.stop.place.name }}</h2>
+      <p class="muted small">Currently {{ alt.stop.cost.amountPerPerson ? money(alt.stop.cost.amountPerPerson, t.currency) : 'free' }} per person. Cheapest first.</p>
+      @if (alt.places === null) { <span class="spinner"></span> }
+      @else if (!alt.places.length) { <p>No other places found nearby.</p> }
+      @else {
+        <ul class="results">
+          @for (p of alt.places; track p.id) {
+            <li class="alt">
+              <span class="dot" [style.background]="catMeta(p.category).color">{{ catMeta(p.category).icon }}</span>
+              <span class="grow"><b>{{ p.name }}</b><br /><small class="muted">{{ catMeta(p.category).label }} · {{ p.distanceKm }} km away</small></span>
+              @if (p.estimatedCost; as c) { <span class="price">{{ c.amount ? money(c.amount, t.currency) : 'Free' }}<br /><em [class]="'badge ' + badge(c.source).cls">{{ badge(c.source).text }}</em></span> }
+              <button class="btn btn-sm btn-primary" (click)="swapIn(alt.stop, p)">Swap in</button>
+            </li>
+          }
+        </ul>
+      }
+      <div class="row end"><button class="btn" (click)="alternatives.set(null)">Close</button></div>
+    </div>
+  }
+}

@@ -1,0 +1,12 @@
+.env
+*.log
+.DS_Store
+.idea/
+.vscode/
+backend/target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+tools/seed/tiles/
+tools/seed/extra_*.json
+tools/seed/beach_*.json

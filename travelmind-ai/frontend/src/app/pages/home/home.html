@@ -1,0 +1,160 @@
+<app-planet-bg />
+
+<div class="landing" id="top">
+  <!-- SECTION 1 · HERO -->
+  <header class="hero">
+    <nav class="nav">
+      <a routerLink="/" class="brand-link" aria-label="TravelMind home"><app-brand /></a>
+      <div class="nav-links">
+        <a href="#features" (click)="scrollTo('features', $event)">Features</a>
+        <a href="#how" (click)="scrollTo('how', $event)">How it works</a>
+        <a href="#open-data" (click)="scrollTo('open-data', $event)">Open data</a>
+        <a routerLink="/login">Sign in</a>
+      </div>
+      <div class="nav-cta">
+        <a routerLink="/login" class="btn btn-ghost btn-sm signin-mobile">Sign in</a>
+        <a routerLink="/register" class="btn btn-outline btn-sm">Create account</a>
+      </div>
+    </nav>
+
+    <div class="hero-inner">
+      <span class="pill rise" style="--rd:0ms"><span class="dot"></span> AI travel planner · free and open</span>
+      <h1 class="hero-title rise" style="--rd:60ms">Plan Smarter,<br />Travel <em>Further</em></h1>
+      <p class="hero-sub rise" style="--rd:180ms">
+        Tell TravelMind where you're going and what you can spend. It builds a day-by-day plan from real places,
+        pins every stop on the map and keeps your budget honest.
+      </p>
+      <div class="hero-actions rise" style="--rd:300ms">
+        <a routerLink="/register" class="btn btn-primary">Start Planning Free <app-icon name="arrow" /></a>
+        <a href="#how" class="btn btn-outline" (click)="scrollTo('how', $event)">See How It Works</a>
+      </div>
+    </div>
+
+    <div class="logos rise" id="open-data" style="--rd:420ms">
+      <p class="logos-label">Built on open data</p>
+      <div class="logos-row">
+        @for (s of sources; track s) { <span class="logo">{{ s }}</span> }
+      </div>
+    </div>
+  </header>
+
+  <!-- SECTION 2 · FEATURES -->
+  <section class="section features" id="features">
+    <div class="section-head">
+      <span class="eyebrow" data-reveal>Everything for the trip</span>
+      <h2 data-reveal style="--rd:80ms">One workspace from first idea to final itinerary</h2>
+      <p data-reveal style="--rd:160ms">
+        Stop juggling tabs, spreadsheets and guesswork. TravelMind puts the map, the plan and the money in one place
+        you'll actually enjoy using.
+      </p>
+    </div>
+    <div class="feature-grid">
+      @for (f of features; track f.title; let i = $index) {
+        <article class="fcard" data-reveal [style.--rd]="i * 90 + 'ms'">
+          <div class="card-icon"><app-icon [name]="f.icon" /></div>
+          <h3>{{ f.title }}</h3>
+          <p>{{ f.text }}</p>
+        </article>
+      }
+    </div>
+  </section>
+
+  <!-- SECTION 3 · SHOWCASE + STATS -->
+  <section class="section showcase" id="how">
+    <div class="showcase-grid">
+      <div class="showcase-copy">
+        <span class="eyebrow" data-reveal>Built for momentum</span>
+        <h2 data-reveal style="--rd:90ms">Watch your budget move as you plan</h2>
+        <p data-reveal style="--rd:180ms">
+          Pick a city, dates and a budget. TravelMind finds real places that match what you love, groups them by area
+          so you travel less, and updates every total the moment you drag, swap or delete a stop.
+        </p>
+        <ol class="steps" data-reveal style="--rd:220ms">
+          <li><b>1</b> Choose where, when and how much</li>
+          <li><b>2</b> Get a map-ready plan in seconds</li>
+          <li><b>3</b> Tweak it until it feels like yours</li>
+        </ol>
+        <div data-reveal style="--rd:270ms">
+          <a routerLink="/register" class="btn btn-primary">Plan your first trip <app-icon name="arrow" /></a>
+        </div>
+      </div>
+
+      <div class="dashboard" data-reveal style="--rd:160ms">
+        <div class="dash-top">
+          <div>
+            <span class="dash-title">Cape Town · 7 days</span>
+            <small class="muted">R 18 400 of R 20 000 planned</small>
+          </div>
+          <span class="dash-live"><span class="live-dot"></span>Live</span>
+        </div>
+        <div class="dash-bars" aria-label="Spend per day">
+          @for (b of bars; track $index; let i = $index) {
+            <div class="dash-bar" [style.height.%]="b" [style.animation-delay.ms]="i * 90"><span>D{{ i + 1 }}</span></div>
+          }
+        </div>
+        <div class="dash-rows">
+          @for (r of rows; track r.label) {
+            <div class="dash-row">
+              <span>{{ r.label }}</span>
+              <div class="dash-track"><div class="dash-fill" [style.--w]="r.w + '%'"></div></div>
+            </div>
+          }
+        </div>
+        <div class="dash-foot">
+          <span class="badge badge-free">Free</span><span class="badge badge-listed">Listed</span><span class="badge badge-estimate">Estimate</span>
+          <span class="muted small">Every cost says where it came from</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="stats">
+      @for (s of stats; track s.label; let i = $index) {
+        <div class="stat" data-reveal [style.--rd]="i * 80 + 'ms'">
+          <div class="stat-value">{{ s.value }}</div>
+          <div class="stat-label">{{ s.label }}</div>
+        </div>
+      }
+    </div>
+  </section>
+
+  <!-- SECTION 4 · CTA + FOOTER -->
+  <section class="section cta" id="cta">
+    <div class="cta-card">
+      <span class="eyebrow" data-reveal style="--rd:60ms">Ready when you are</span>
+      <h2 data-reveal style="--rd:140ms">Your next trip starts on the map</h2>
+      <p data-reveal style="--rd:220ms">Free to use. No credit card. Plan, share and print as many trips as you like.</p>
+      <div class="hero-actions" data-reveal style="--rd:300ms">
+        <a routerLink="/register" class="btn btn-primary">Start Planning Free <app-icon name="arrow" /></a>
+        <a routerLink="/login" class="btn btn-outline">I Have an Account</a>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <div class="footer-brand">
+        <app-brand />
+        <p>The budget-aware trip planner that lives on the map.</p>
+      </div>
+      <div class="footer-cols">
+        <div>
+          <h4>Product</h4>
+          <a href="#features" (click)="scrollTo('features', $event)">Features</a>
+          <a href="#how" (click)="scrollTo('how', $event)">How it works</a>
+          <a routerLink="/register">Plan a trip</a>
+        </div>
+        <div>
+          <h4>Open data</h4>
+          <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>
+          <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a>
+          <a href="https://commons.wikimedia.org" target="_blank" rel="noopener">Wikimedia</a>
+        </div>
+        <div>
+          <h4>Account</h4>
+          <a routerLink="/login">Sign in</a>
+          <a routerLink="/register">Create account</a>
+          <a href="#top" (click)="scrollTo('top', $event)">Back to top</a>
+        </div>
+      </div>
+    </footer>
+    <p class="copyright">© {{ year }} TravelMind AI · Built among the stars. Earth imagery: NASA Visible Earth.</p>
+  </section>
+</div>

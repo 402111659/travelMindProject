@@ -1,0 +1,85 @@
+spring:
+  application:
+    name: travelmind
+  datasource:
+    # TRAVELMIND_ prefix so these never clash with DB_URL etc. left over from other projects.
+    url: ${TRAVELMIND_DB_URL:jdbc:postgresql://localhost:5432/travelmind}
+    username: ${TRAVELMIND_DB_USER:travelmind}
+    password: ${TRAVELMIND_DB_PASSWORD:travelmind}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 3MB
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=2000,expireAfterWrite=6h
+
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+travelmind:
+  frontend-url: ${FRONTEND_URL:http://localhost:4200}
+  cors-origins: ${CORS_ORIGINS:http://localhost:4200}
+  jwt:
+    # Set JWT_SECRET (32+ characters) in any real deployment. When it is empty a random
+    # secret is generated at startup, so tokens stop working after a restart.
+    secret: ${JWT_SECRET:}
+    ttl-hours: 24
+  admin-email: ${ADMIN_EMAIL:}
+  # Identifies the app to OpenStreetMap services, as their usage policies require.
+  user-agent: ${OSM_USER_AGENT:TravelMindAI/0.1 (portfolio project)}
+  ai:
+    # gemini | openai-compatible | none
+    provider: ${AI_PROVIDER:gemini}
+    gemini:
+      api-key: ${GEMINI_API_KEY:}
+      # Flash-Lite has a much bigger free daily quota than Flash (Flash allows only about 20 requests a day).
+      model: ${GEMINI_MODEL:gemini-flash-lite-latest}
+      # Tried in order when the main model is overloaded (503) or out of free quota (429).
+      fallback-models: ${GEMINI_FALLBACK_MODELS:gemini-flash-latest}
+      base-url: https://generativelanguage.googleapis.com/v1beta
+    openai-compatible:
+      # Groq: https://api.groq.com/openai/v1  ·  Ollama: http://localhost:11434/v1
+      base-url: ${OPENAI_COMPAT_BASE_URL:http://localhost:11434/v1}
+      api-key: ${OPENAI_COMPAT_API_KEY:}
+      model: ${OPENAI_COMPAT_MODEL:llama3.1}
+    max-requests-per-user-per-hour: ${AI_HOURLY_LIMIT:30}
+  geo:
+    nominatim-url: ${NOMINATIM_URL:https://nominatim.openstreetmap.org}
+    # Tried first. When it is busy the app moves on to the mirrors below, in order.
+    overpass-url: ${OVERPASS_URL:https://overpass-api.de/api/interpreter}
+    overpass-mirrors: ${OVERPASS_MIRRORS:https://maps.mail.ru/osm/tools/overpass/api/interpreter,https://overpass.private.coffee/api/interpreter}
+    # Areas fetched within this many days are answered from the database without calling Overpass.
+    place-cache-days: ${PLACE_CACHE_DAYS:14}
+    osrm-url: ${OSRM_URL:https://router.project-osrm.org}
+    # Backup car routing, and walking routes (the main demo server only really does driving).
+    osrm-car-mirror-url: ${OSRM_CAR_MIRROR_URL:https://routing.openstreetmap.de/routed-car}
+    osrm-foot-url: ${OSRM_FOOT_URL:https://routing.openstreetmap.de/routed-foot}
+    open-meteo-url: ${OPEN_METEO_URL:https://api.open-meteo.com/v1/forecast}
+    search-radius-km: 12
+    # Load the bundled Western Cape places (real OpenStreetMap data) on first start, so planning there never
+    # depends on a public server being up.
+    seed-places: ${PLACE_SEED:true}
+    # Fetch extra detail (websites, opening hours) from Overpass in the background. Never makes the user wait.
+    live-top-up: ${PLACE_LIVE_TOPUP:true}
+    # Live places anywhere are read from the same OpenFreeMap vector tiles the map draws (a fast CDN).
+    tiles-url: ${PLACE_TILES_URL:https://tiles.openfreemap.org/planet}

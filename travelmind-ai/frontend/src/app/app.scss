@@ -1,0 +1,67 @@
+:host { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.topbar {
+  position: sticky; top: 0; z-index: 40; height: 64px; flex: none; display: flex; align-items: center; gap: 28px; padding: 0 22px;
+  background: rgba(4, 6, 15, .72); border-bottom: 1px solid var(--line); backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+.topbar.flat { position: relative; }
+.brand { text-decoration: none !important; display: flex; }
+.nav { display: flex; gap: 4px; flex: 1; align-items: center; }
+.nav.right { justify-content: flex-end; gap: 10px; }
+.nav a {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; color: var(--muted); text-decoration: none;
+  font-weight: 500; font-size: 14.5px; transition: color .2s, background .2s;
+}
+.nav a app-icon { font-size: 16px; }
+.nav a:hover { color: var(--ink); background: rgba(255, 255, 255, .05); }
+.nav a.active { color: var(--ink); background: rgba(93, 240, 168, .1); box-shadow: inset 0 0 0 1px rgba(93, 240, 168, .25); }
+.nav a.active app-icon { color: var(--accent); }
+.nav a.btn { color: var(--accent-ink); }
+.account { position: relative; }
+.avatar-btn {
+  width: 40px; height: 40px; border-radius: 50%; padding: 0; overflow: hidden; cursor: pointer; font: inherit; font-weight: 700; font-size: 14px;
+  color: var(--accent); background: rgba(93, 240, 168, .1); border: 1px solid rgba(93, 240, 168, .35);
+  box-shadow: 0 0 0 3px rgba(4, 6, 15, .8), 0 0 18px rgba(93, 240, 168, .2); transition: transform .2s;
+  img { width: 100%; height: 100%; object-fit: cover; display: block; }
+}
+.avatar-btn:hover { transform: scale(1.05); }
+.menu-backdrop { position: fixed; inset: 0; z-index: 1; }
+.menu {
+  position: absolute; right: 0; top: 52px; width: 250px; z-index: 2; padding: 6px; display: flex; flex-direction: column;
+  background: var(--glass-solid); border: 1px solid var(--line-strong); border-radius: 16px; box-shadow: var(--shadow);
+  backdrop-filter: blur(18px); animation: menu .18s ease both;
+  a, button {
+    display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; border-radius: 10px; color: var(--ink);
+    text-decoration: none; background: none; border: 0; font: inherit; font-size: 14.5px; cursor: pointer;
+  }
+  app-icon { color: var(--muted); font-size: 17px; }
+  a:hover, button:hover { background: rgba(255, 255, 255, .06); }
+}
+@keyframes menu { from { opacity: 0; transform: translateY(-6px); } }
+.menu-head {
+  padding: 10px 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; display: flex; flex-direction: column; gap: 2px;
+  small { color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+}
+.mobile-only { display: none !important; }
+.main { flex: 1; min-height: 0; position: relative; }
+.main.full { flex: none; height: calc(100dvh - 64px); overflow: hidden; }
+.toasts {
+  position: fixed; bottom: calc(22px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 1000;
+  display: flex; flex-direction: column; gap: 8px; width: max-content; max-width: min(520px, 92vw);
+}
+.toast {
+  display: flex; gap: 10px; align-items: center; padding: 12px 18px; border-radius: 14px; cursor: pointer; font-size: 14.5px;
+  color: var(--ink); background: var(--glass-solid); border: 1px solid var(--line-strong); box-shadow: var(--shadow); backdrop-filter: blur(16px);
+  animation: toast .3s cubic-bezier(.22, .7, .2, 1) both;
+}
+.toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.toast-success .toast-dot { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+.toast-error { border-color: rgba(255, 107, 129, .4); }
+.toast-error .toast-dot { background: var(--danger); box-shadow: 0 0 10px var(--danger); }
+@keyframes toast { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+@media (max-width: 760px) {
+  .topbar { gap: 12px; padding: 0 14px; height: 58px; justify-content: space-between; }
+  .nav:not(.right) { display: none; }
+  .mobile-only { display: flex !important; }
+  .main.full { height: calc(100dvh - 58px); }
+  .nav.right a:not(.btn) { padding: 8px 10px; }
+}

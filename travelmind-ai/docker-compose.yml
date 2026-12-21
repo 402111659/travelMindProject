@@ -1,0 +1,46 @@
+# Runs the whole app on your computer: http://localhost:4200
+#   docker compose up --build
+# Only the database (when you run the backend and frontend yourself):
+#   docker compose up db
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: travelmind
+      POSTGRES_USER: travelmind
+      POSTGRES_PASSWORD: travelmind
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U travelmind"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      TRAVELMIND_DB_URL: jdbc:postgresql://db:5432/travelmind
+      TRAVELMIND_DB_USER: travelmind
+      TRAVELMIND_DB_PASSWORD: travelmind
+      FRONTEND_URL: http://localhost:4200
+      CORS_ORIGINS: http://localhost:4200
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+
+volumes:
+  db-data:

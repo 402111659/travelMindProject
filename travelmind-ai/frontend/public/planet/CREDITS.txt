@@ -1,0 +1,9 @@
+Earth imagery used by the landing-page planet. All NASA imagery is in the public domain.
+
+earth-day*.jpg       NASA Blue Marble (Visible Earth)
+earth-night*.jpg     NASA Black Marble, Earth at night
+earth-topology.jpg   NASA elevation (used for terrain relief)
+earth-water.jpg      Land/water mask derived from NASA imagery
+earth-clouds.jpg     Cloud cover derived from NASA imagery
+
+Taken from the example assets of the three-globe npm package (MIT), resized for the web.

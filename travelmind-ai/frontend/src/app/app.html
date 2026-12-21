@@ -1,0 +1,54 @@
+@if (showShell()) {
+  <header class="topbar" [class.flat]="isWorkspace()">
+    <a class="brand" [routerLink]="auth.isLoggedIn() ? '/trips' : '/'" aria-label="TravelMind home"><app-brand /></a>
+    @if (auth.isLoggedIn()) {
+      <nav class="nav" aria-label="Main">
+        <a routerLink="/trips" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"><app-icon name="map" /> My trips</a>
+        <a routerLink="/trips/new" routerLinkActive="active"><app-icon name="plus" /> Plan a trip</a>
+        @if (auth.isAdmin()) {
+          <a routerLink="/admin" routerLinkActive="active"><app-icon name="admin" /> Admin</a>
+        }
+      </nav>
+      <div class="account">
+        <button class="avatar-btn" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-label="Account menu">
+          @if (auth.user()?.avatarUrl) {
+            <img [src]="api.url(auth.user()!.avatarUrl)" alt="" />
+          } @else {
+            <span>{{ initials(auth.user()?.name) }}</span>
+          }
+        </button>
+        @if (menuOpen()) {
+          <div class="menu-backdrop" (click)="menuOpen.set(false)"></div>
+          <div class="menu" (click)="menuOpen.set(false)">
+            <div class="menu-head">
+              <strong>{{ auth.user()?.name }}</strong>
+              <small>{{ auth.user()?.email }}</small>
+            </div>
+            <a routerLink="/profile"><app-icon name="user" /> Profile</a>
+            <a routerLink="/trips"><app-icon name="map" /> My trips</a>
+            <a routerLink="/trips/new" class="mobile-only"><app-icon name="plus" /> Plan a trip</a>
+            @if (auth.isAdmin()) { <a routerLink="/admin" class="mobile-only"><app-icon name="admin" /> Admin</a> }
+            <button (click)="auth.logout()"><app-icon name="logout" /> Sign out</button>
+          </div>
+        }
+      </div>
+    } @else {
+      <nav class="nav right">
+        <a routerLink="/login">Sign in</a>
+        <a routerLink="/register" class="btn btn-primary btn-sm">Create account</a>
+      </nav>
+    }
+  </header>
+}
+
+<main class="main" [class.full]="isWorkspace()">
+  <router-outlet />
+</main>
+
+<div class="toasts" aria-live="polite">
+  @for (t of toasts.toasts(); track t.id) {
+    <div class="toast" [class]="'toast toast-' + t.kind" (click)="toasts.dismiss(t.id)">
+      <span class="toast-dot"></span><span>{{ t.text }}</span>
+    </div>
+  }
+</div>
