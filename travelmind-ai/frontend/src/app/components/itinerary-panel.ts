@@ -45,6 +45,7 @@ export interface StopMove {
               </div>
             </div>
             <div class="day-actions">
+              <button class="btn btn-sm btn-ghost nav-go" [disabled]="!d.stops.length" (click)="dayAction.emit({ action: 'navigate', day: d })" title="Navigate this day, stop to stop, with spoken directions" aria-label="Navigate day {{ d.dayNumber }}">▶</button>
               <button class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="dayAction.emit({ action: 'optimise', day: d })" title="Reorder this day's stops to cut travel">⇅</button>
               <button class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="dayAction.emit({ action: 'rain', day: d })" title="Swap outdoor stops for indoor ones">☔</button>
               <button class="btn btn-sm btn-ghost" [disabled]="busy()" (click)="dayAction.emit({ action: 'regenerate', day: d })" title="Make a new plan for just this day">↻</button>
@@ -148,7 +149,7 @@ export class ItineraryPanelComponent {
   readonly remove = output<Stop>();
   readonly reorder = output<{ day: Day; stopIds: number[] }>();
   readonly move = output<StopMove>();
-  readonly dayAction = output<{ action: 'optimise' | 'rain' | 'regenerate'; day: Day }>();
+  readonly dayAction = output<{ action: 'optimise' | 'rain' | 'regenerate' | 'navigate'; day: Day }>();
 
   meta = categoryMeta;
   money = money;

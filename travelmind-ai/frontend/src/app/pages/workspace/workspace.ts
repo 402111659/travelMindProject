@@ -11,6 +11,7 @@ import { ChatPanelComponent } from '../../components/chat-panel';
 import { ItineraryPanelComponent, StopMove } from '../../components/itinerary-panel';
 import { PlaceCardComponent } from '../../components/place-card';
 import { MapFilters, MapSelection, TripMapComponent } from '../../components/trip-map';
+import { NavMapState, NavPanelComponent } from '../../components/nav-panel';
 import { TripSettingsComponent } from '../../components/trip-settings';
 import { WeatherPanelComponent } from '../../components/weather-panel';
 import { DAY_COLORS, categoryMeta, costBadge, dateLabel, money, plural } from '../../utils/format';
@@ -23,7 +24,7 @@ type Tab = 'itinerary' | 'budget' | 'weather' | 'assistant' | 'explore';
   selector: 'app-workspace',
   imports: [
     FormsModule, RouterLink, TripMapComponent, ItineraryPanelComponent, BudgetPanelComponent, WeatherPanelComponent,
-    ChatPanelComponent, PlaceCardComponent, TripSettingsComponent, IconComponent,
+    ChatPanelComponent, PlaceCardComponent, TripSettingsComponent, IconComponent, NavPanelComponent,
   ],
   templateUrl: './workspace.html',
   styleUrl: './workspace.scss',
@@ -64,6 +65,10 @@ export class WorkspacePage implements OnInit {
   /** On phones the panel is a bottom sheet: just the header, half the screen, or nearly all of it. */
   sheet = signal<'peek' | 'half' | 'full'>('half');
   filtersOpen = signal(false);
+  /** Stop-to-stop navigation: which day, and the stop to start at. */
+  nav = signal<{ dayId: number; start: number; run: number } | null>(null);
+  navMap = signal<NavMapState | null>(null);
+  navDay = computed(() => { const n = this.nav(); return n ? this.trip()?.days.find(d => d.id === n.dayId) ?? null : null; });
   Math = Math;
   plural = plural;
 
@@ -217,8 +222,9 @@ export class WorkspacePage implements OnInit {
       `Moved ${e.stop.place.name} to day ${e.toDay.dayNumber}`);
   }
 
-  dayAction(e: { action: 'optimise' | 'rain' | 'regenerate'; day: Day }): void {
+  dayAction(e: { action: 'optimise' | 'rain' | 'regenerate' | 'navigate'; day: Day }): void {
     const id = this.tripId();
+    if (e.action === 'navigate') return this.startNav(e.day);
     if (e.action === 'optimise') this.run(this.api.optimise(id, e.day.dayNumber), 'Optimising…');
     if (e.action === 'rain') this.run(this.api.rainPlan(id, e.day.dayNumber), 'Finding indoor options…');
     if (e.action === 'regenerate') this.run(this.api.regenerateDay(id, e.day.dayNumber), `Planning day ${e.day.dayNumber}…`);
@@ -424,6 +430,33 @@ export class WorkspacePage implements OnInit {
   exportPdf(): void {
     const t = this.trip();
     if (t) exportTripPdf(t);
+  }
+
+  // Navigation
+  startNav(day?: Day | null, start = 0): void {
+    const t = this.trip();
+    const d = day ?? t?.days.find(x => x.dayNumber === this.selectedDay()) ?? t?.days.find(x => x.stops.length);
+    if (!d || !d.stops.length) { this.toast.show('Add some stops to this day first.'); return; }
+    this.selection.set(null);
+    this.filtersOpen.set(false);
+    this.selectedDay.set(d.dayNumber);
+    if (window.innerWidth < 900) this.sheet.set('peek');
+    this.nav.update(n => ({ dayId: d.id, start, run: (n?.run ?? 0) + 1 }));
+  }
+
+  /** Navigate straight to one stop, e.g. from its place card. */
+  navigateTo(stop: Stop): void {
+    const d = this.trip()?.days.find(x => x.stops.some(s => s.id === stop.id));
+    if (d) this.startNav(d, d.stops.findIndex(s => s.id === stop.id));
+  }
+
+  stopNav(): void {
+    this.nav.set(null);
+    this.navMap.set(null);
+  }
+
+  flyToPoint(p: [number, number]): void {
+    this.mapCmp()?.flyTo(p[1], p[0]);
   }
 
   togglePanel(): void {

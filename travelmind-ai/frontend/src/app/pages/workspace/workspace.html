@@ -16,6 +16,7 @@
         <div class="tools">
           <button class="tool" (click)="showSettings.set(true)" title="Trip settings"><app-icon name="settings" /><span>Settings</span></button>
           <button class="tool" (click)="optimiseAll()" [disabled]="busy() || !t.days.length" title="Reorder stops to cut travel time"><app-icon name="route" /><span>Optimise</span></button>
+          <button class="tool nav-tool" (click)="startNav()" [disabled]="!t.days.length" title="Turn-by-turn directions from stop to stop, with voice"><app-icon name="pin" /><span>Navigate</span></button>
           <button class="tool" (click)="createShare()" title="Share a read-only link"><app-icon name="share" /><span>Share</span></button>
           <button class="tool" (click)="exportPdf()" [disabled]="!t.days.length" title="Download a PDF"><app-icon name="download" /><span>PDF</span></button>
         </div>
@@ -105,7 +106,7 @@
 
     <section class="map-area">
       <app-trip-map [trip]="t" [selectedDay]="selectedDay()" [filters]="filters()" [explore]="explore()"
-        [selectedPlaceId]="selectedPlace()?.id ?? null" (select)="onSelect($event)" [nearby]="nearby()" (moved)="onMapMoved($event)" />
+        [selectedPlaceId]="selectedPlace()?.id ?? null" (select)="onSelect($event)" [nearby]="nearby()" (moved)="onMapMoved($event)" [nav]="navMap()" />
 
       <button class="panel-toggle" (click)="togglePanel()" [attr.aria-label]="panelOpen() ? 'Hide panel' : 'Show panel'">
         <app-icon [name]="panelOpen() ? 'back' : 'arrow'" />
@@ -159,13 +160,22 @@
         </div>
       }
 
-      @if (selection(); as sel) {
+      @if (nav() && navDay(); as nd) {
+        @for (run of [nav()!.run]; track run) {
+          <div class="nav-slot">
+            <app-nav-panel [trip]="t" [day]="nd" [start]="nav()!.start" (mapState)="navMap.set($event)"
+              (focusPoint)="flyToPoint($event)" (close)="stopNav()" />
+          </div>
+        }
+      }
+
+      @if (nav() ? null : selection(); as sel) {
         <div class="card-slot">
           @if (sel.dayNumber) { <div class="day-tag" [style.background]="dayColor(sel.dayNumber)">Day {{ sel.dayNumber }}</div> }
           <app-place-card [place]="sel.place" [stop]="sel.stop" [trip]="t" [busy]="busy()" [saved]="savedIds().has(sel.place.id)"
             (close)="selection.set(null)" (remove)="removeStop($event)" (alternatives)="openAlternatives($event)"
             (add)="addToDay($event)" (stay)="stayHere($event)" (toggleSave)="toggleSave($event)" (setPrice)="setPrice($event)"
-            (clearPrice)="clearPrice($event)" (setVisit)="setVisit($event)" (setNotes)="setNotes($event)" />
+            (clearPrice)="clearPrice($event)" (setVisit)="setVisit($event)" (setNotes)="setNotes($event)" (navigate)="navigateTo($event)" />
         </div>
       }
 

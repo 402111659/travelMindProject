@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import {
-  ActionResult, AdminStats, AdminUser, AuthResponse, ChatMessage, ChatResponse, CreateTripRequest, GeocodeResult,
+  ActionResult, AdminStats, Directions, AdminUser, AuthResponse, ChatMessage, ChatResponse, CreateTripRequest, GeocodeResult,
   Meta, Place, Report, ShareLink, Trip, TripSummary, UpdatePreferences, User, Weather,
 } from './models';
 
@@ -129,6 +129,11 @@ export class ApiService {
   }
   setAccommodation(id: number, placeId: number | null): Observable<Trip> {
     return this.http.put<Trip>(`${this.base}/trips/${id}/accommodation`, { placeId });
+  }
+  directions(from: { lat: number; lon: number }, to: { lat: number; lon: number }, mode: 'driving' | 'walking'): Observable<Directions> {
+    return this.http.get<Directions>(`${this.base}/directions`, {
+      params: { fromLat: from.lat, fromLon: from.lon, toLat: to.lat, toLon: to.lon, mode },
+    });
   }
   weather(id: number): Observable<Weather> {
     return this.http.get<Weather>(`${this.base}/trips/${id}/weather`);

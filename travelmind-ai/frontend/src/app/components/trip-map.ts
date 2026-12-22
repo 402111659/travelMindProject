@@ -7,6 +7,7 @@ import {
 import { environment } from '../../environments/environment';
 import { Place, Stop, Trip } from '../core/models';
 import { DAY_COLORS, categoryMeta } from '../utils/format';
+import { NavMapState } from './nav-panel';
 
 export interface MapFilters {
   categories: Set<string>;
@@ -57,6 +58,8 @@ export class TripMapComponent implements AfterViewInit, OnDestroy {
   /** Places loaded live around the map view, drawn as small dots. */
   readonly nearby = input<Place[]>([]);
   readonly selectedPlaceId = input<number | null>(null);
+  /** The route, position and target while navigating, or null. */
+  readonly nav = input<NavMapState | null>(null);
   readonly select = output<MapSelection>();
   readonly moved = output<{ lat: number; lon: number; zoom: number; radiusKm: number }>();
 
@@ -65,6 +68,9 @@ export class TripMapComponent implements AfterViewInit, OnDestroy {
   private markers: Marker[] = [];
   private loaded = signal(false);
   private lastFitKey = '';
+  private lastNavKey = '';
+  private lastFollow: [number, number] | null = null;
+  private followed = false;
   styleError = signal(false);
 
   constructor() {
@@ -78,6 +84,11 @@ export class TripMapComponent implements AfterViewInit, OnDestroy {
       if (!this.loaded() || !this.map) return;
       this.render(trip, day, filters, explore, selected);
       this.renderNearby(trip, filters, explore, nearby);
+    });
+    effect(() => {
+      const nav = this.nav();
+      if (!this.loaded() || !this.map) return;
+      this.renderNav(nav);
     });
   }
 
@@ -163,8 +174,41 @@ export class TripMapComponent implements AfterViewInit, OnDestroy {
           paint: { 'text-color': '#c9d6f5', 'text-halo-color': '#04060f', 'text-halo-width': 1.2 },
         });
       }
+      if (!map.getSource('nav')) {
+        // Navigation: the active leg as a bright, thick line, your position as a blue dot, the next stop as a ring.
+        map.addSource('nav', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+        map.addLayer({
+          id: 'nav-glow', type: 'line', source: 'nav', filter: ['==', ['get', 'kind'], 'route'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#5df0a8', 'line-width': 18, 'line-blur': 10, 'line-opacity': 0.45 },
+        });
+        map.addLayer({
+          id: 'nav-casing', type: 'line', source: 'nav', filter: ['==', ['get', 'kind'], 'route'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#04060f', 'line-width': 10 },
+        });
+        map.addLayer({
+          id: 'nav-line', type: 'line', source: 'nav', filter: ['==', ['get', 'kind'], 'route'],
+          layout: { 'line-join': 'round', 'line-cap': 'round' },
+          paint: { 'line-color': '#5df0a8', 'line-width': 6, 'line-dasharray': ['case', ['get', 'estimate'], ['literal', [0.2, 2]], ['literal', [1, 0]]] },
+        });
+        map.addLayer({
+          id: 'nav-target', type: 'circle', source: 'nav', filter: ['==', ['get', 'kind'], 'target'],
+          paint: { 'circle-radius': 22, 'circle-color': 'rgba(93,240,168,0.12)', 'circle-stroke-color': '#5df0a8', 'circle-stroke-width': 2 },
+        });
+        map.addLayer({
+          id: 'nav-user-halo', type: 'circle', source: 'nav', filter: ['==', ['get', 'kind'], 'user'],
+          paint: { 'circle-radius': 20, 'circle-color': '#4dabf7', 'circle-opacity': 0.22, 'circle-blur': 0.4 },
+        });
+        map.addLayer({
+          id: 'nav-user', type: 'circle', source: 'nav', filter: ['==', ['get', 'kind'], 'user'],
+          paint: { 'circle-radius': 8, 'circle-color': '#4dabf7', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 },
+        });
+      }
       this.lastFitKey = '';
+      this.lastNavKey = '';
       if (this.loaded()) {
+        this.renderNav(this.nav());
         this.render(this.trip(), this.selectedDay(), this.filters(), this.explore(), this.selectedPlaceId());
         this.renderNearby(this.trip(), this.filters(), this.explore(), this.nearby());
       } else {
@@ -250,6 +294,51 @@ export class TripMapComponent implements AfterViewInit, OnDestroy {
     if (hasBounds && fitKey !== this.lastFitKey) {
       this.lastFitKey = fitKey;
       map.fitBounds(bounds, { padding: { top: 60, bottom: 60, left: 60, right: 60 }, maxZoom: 15, duration: 700 });
+    }
+  }
+
+  private renderNav(nav: NavMapState | null): void {
+    const map = this.map!;
+    type F = { type: 'Feature'; properties: Record<string, unknown>; geometry: { type: 'LineString' | 'Point'; coordinates: unknown } };
+    const features: F[] = [];
+    if (nav) {
+      if (nav.geometry.length > 1) {
+        features.push({ type: 'Feature', properties: { kind: 'route', estimate: nav.estimate }, geometry: { type: 'LineString', coordinates: nav.geometry } });
+      }
+      features.push({ type: 'Feature', properties: { kind: 'target' }, geometry: { type: 'Point', coordinates: nav.target } });
+      if (nav.user) features.push({ type: 'Feature', properties: { kind: 'user' }, geometry: { type: 'Point', coordinates: nav.user } });
+    }
+    (map.getSource('nav') as GeoJSONSource | undefined)?.setData({ type: 'FeatureCollection', features } as never);
+    const noPad = { top: 0, bottom: 0, left: 0, right: 0 };
+    if (!nav) {
+      // easeTo's padding stays on the map, so clear it when navigation ends.
+      if (this.lastNavKey) map.setPadding(noPad);
+      this.lastNavKey = '';
+      this.lastFollow = null;
+      this.followed = false;
+      return;
+    }
+    if (nav.key !== this.lastNavKey && nav.geometry.length > 1) {
+      // New leg: show all of it, with room for the navigation card.
+      this.lastNavKey = nav.key;
+      map.setPadding(noPad);
+      const b = new LngLatBounds();
+      nav.geometry.forEach(c => b.extend(c));
+      if (nav.user) b.extend(nav.user);
+      const phone = window.innerWidth < 900;
+      map.fitBounds(b, { padding: phone ? { top: 70, bottom: 300, left: 40, right: 40 } : { top: 90, bottom: 60, left: 470, right: 440 }, maxZoom: 17, duration: 800 });
+      this.lastFollow = nav.user;
+      this.followed = false;
+    } else if (nav.follow && nav.user && nav.key === this.lastNavKey) {
+      // Follow you only once you actually move, so the overview of a new leg stays put until then.
+      const moved = !this.lastFollow || Math.hypot((nav.user[0] - this.lastFollow[0]) * 92_000, (nav.user[1] - this.lastFollow[1]) * 111_000) > 8;
+      if (moved) {
+        const first = !this.followed;
+        this.followed = true;
+        this.lastFollow = nav.user;
+        const phone = window.innerWidth < 900;
+        map.easeTo({ center: nav.user, zoom: first ? 16.5 : map.getZoom(), padding: phone ? { top: 60, bottom: 280, left: 0, right: 0 } : { top: 0, bottom: 0, left: 440, right: 420 }, duration: 700 });
+      }
     }
   }
 

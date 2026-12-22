@@ -264,3 +264,21 @@ export interface CreateTripRequest {
 }
 
 export type UpdatePreferences = Partial<Omit<CreateTripRequest, 'destination' | 'lat' | 'lon'>>;
+
+/** Turn-by-turn directions for one leg. source is "estimate" when only a straight line is known. */
+export interface DirectionStep {
+  instruction: string;
+  type: string;
+  modifier: string;
+  road: string;
+  distanceMeters: number;
+  durationSeconds: number;
+  location: [number, number];
+}
+export interface Directions {
+  distanceMeters: number;
+  durationSeconds: number;
+  geometry: [number, number][];
+  steps: DirectionStep[];
+  source: 'osrm' | 'estimate';
+}

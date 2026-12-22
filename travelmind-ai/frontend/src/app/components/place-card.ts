@@ -57,7 +57,10 @@ import { IconComponent } from './icon';
         }
 
         <div class="actions">
-          <a class="btn btn-sm btn-primary" [href]="p.directionsUrl" target="_blank" rel="noopener"><app-icon name="route" /> Directions</a>
+          @if (stop(); as st) {
+            <button class="btn btn-sm btn-primary" (click)="navigate.emit(st)" title="Turn-by-turn directions with voice"><app-icon name="pin" /> Navigate here</button>
+          }
+          <a class="btn btn-sm" [class.btn-primary]="!stop()" [href]="p.directionsUrl" target="_blank" rel="noopener"><app-icon name="route" /> Directions</a>
           @if (p.osmUrl) { <a class="btn btn-sm" [href]="p.osmUrl" target="_blank" rel="noopener">OpenStreetMap</a> }
           <button class="btn btn-sm" (click)="toggleSave.emit(p)"><app-icon name="heart" /> {{ saved() ? 'Saved' : 'Save' }}</button>
           @if (stop(); as s) {
@@ -130,6 +133,7 @@ export class PlaceCardComponent implements OnInit {
   readonly clearPrice = output<Stop>();
   readonly setVisit = output<{ stop: Stop; minutes: number }>();
   readonly setNotes = output<{ stop: Stop; notes: string }>();
+  readonly navigate = output<Stop>();
 
   money = money;
   minutes = minutes;
