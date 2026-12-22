@@ -16,6 +16,7 @@ An AI travel planner with a live map that builds budget-friendly trips from real
 - AI trip plans (Google Gemini)
 - Budget tracking in rand
 - Chat assistant that edits your trip
+- Stop-to-stop navigation with spoken turn-by-turn directions
 - Built-in places for the whole Western Cape
 - Weather, share links, PDF export, profiles, admin page
 
